@@ -166,7 +166,7 @@ check "sway_setup has no sudo stow" test "$(grep -E '_sudo.*stow|sudo.*stow' <<<
 
 # Window rules + exec comma safety
 SC="$SRC/../../config/sway"
-for m in 'app_id="^brave-browser$"' 'app_id="^brave-.*-Default$"' 'app_id="^com\.microsoft\.VSCode$"' \
+for m in 'app_id="^brave-browser$"' 'app_id="^brave-.*-Default$"' 'app_id="^(code|com\.microsoft\.VSCode)$"' \
          'app_id="^slack$"' 'app_id="^discord$"' 'app_id="^org\.vinegarhq\.Sober$"' \
          'app_id="^mpv$"' 'app_id="^com\.stremio\.stremio$"' 'class="^steam$"'; do
     check "rules.conf has $m" grep -qF -- "$m" "$SC/rules.conf"

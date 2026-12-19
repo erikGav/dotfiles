@@ -217,7 +217,7 @@ Measured in nested sway 1.11 with `swaymsg -t get_tree`.
 |---|---|---|
 | Brave main window | `brave-browser` | xdg_shell |
 | Brave Spotify web app | not measured (needs real profile) | Chromium PWAs on Wayland use `brave-<appid>-Default` |
-| VS Code | `com.microsoft.VSCode` | i3 used class `code`; XWayland class would be `Code` |
+| VS Code | `com.microsoft.VSCode` or `code` | app_id not stable: both observed (different instances); rule matches either; XWayland class `Code` |
 | Slack | `slack` | i3 used class `slack` |
 | Discord | `discord` | |
 | mpv | `mpv` | |
