@@ -13,7 +13,8 @@ log="$HOME/.local/state/sway/sway.log"
 # Run sway as a child (no exec) so the session env it pushed into systemd/D-Bus
 # can be cleared afterwards; otherwise a surviving user manager would hand dead
 # WAYLAND_DISPLAY/SWAYSOCK to a later i3 login. Signals are forwarded to sway.
-sway --unsupported-gpu "$@" >"$log" 2>&1 &
+# (non-interactive bash starts async jobs with INT/QUIT ignored; reset them)
+env --default-signal=INT,QUIT sway --unsupported-gpu "$@" >"$log" 2>&1 &
 pid=$!
 trap 'kill -TERM "$pid" 2>/dev/null' TERM HUP INT
 wait "$pid"; rc=$?

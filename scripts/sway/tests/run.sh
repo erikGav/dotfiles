@@ -196,6 +196,14 @@ check "signal: dbus reset after sway TERM" before "sway got TERM" "dbus-update-a
 check "signal: unset after dbus reset" before "dbus-update-activation-environment --systemd DISPLAY=" "systemctl --user unset-environment"
 check "signal: exit status 143" test $rc -eq 143
 
+# async job must not leave INT/QUIT ignored for sway and its children
+mkstubs
+printf '#!/bin/bash\nexec grep SigIgn /proc/self/status >> "$LOG"\n' > "$T/bin/sway"; chmod +x "$T/bin/sway"
+run sway-session.sh
+mask=$(awk '/^SigIgn:/{print $2}' "$T/log")
+check "sway: SigIgn recorded" test -n "$mask"
+check "sway: SIGINT/SIGQUIT not ignored" test $(( 0x${mask:-6} & 0x6 )) -eq 0
+
 check "sway.desktop validates" desktop-file-validate "$SRC/sway.desktop"
 check "sway.desktop name" grep -q '^Name=Sway (NVIDIA)$' "$SRC/sway.desktop"
 check "sway.desktop exec" grep -q '^Exec=/usr/local/bin/sway-session$' "$SRC/sway.desktop"
