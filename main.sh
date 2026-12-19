@@ -246,21 +246,42 @@ function full_install() {
     echo "Full installation complete!"
 }
 
+function sway_setup() {
+    echo "==> [1/5] Installing sway packages..."
+    install_packages "$DOTFILES_DIR/packages/sway" || return 1
+
+    echo "==> [2/5] Linking sway-session..."
+    _sudo ln -sfn "$DOTFILES_DIR/scripts/sway/sway-session.sh" /usr/local/bin/sway-session || return 1
+
+    echo "==> [3/5] Installing GDM session entry..."
+    _sudo install -Dm644 "$DOTFILES_DIR/scripts/sway/sway.desktop" /usr/local/share/wayland-sessions/sway.desktop || return 1
+
+    echo "==> [4/5] Creating directories..."
+    mkdir -p "$HOME/Pictures/Screenshots" "$HOME/.local/state/sway" || return 1
+
+    echo "==> [5/5] Stowing dotfiles..."
+    run_stow || return 1
+
+    echo "sway setup finished."
+}
+
 function print_menu() {
     echo
     echo "Choose an option:"
     echo "1) Full install"
     echo "2) Zsh only"
     echo "3) Stow ."
-    echo "4) Exit"
-    read -rp "Enter choice [1-4]: " choice
+    echo "4) Sway setup"
+    echo "5) Exit"
+    read -rp "Enter choice [1-5]: " choice
     echo
     case "$choice" in
     1) full_install ;;
     2) install_zsh_only ;;
     3) run_stow ;;
-    4) echo "Goodbye!"; exit 0 ;;
-    *) echo "Invalid option. Please enter 1-4."; exit 1 ;;
+    4) sway_setup ;;
+    5) echo "Goodbye!"; exit 0 ;;
+    *) echo "Invalid option. Please enter 1-5."; exit 1 ;;
     esac
 }
 

@@ -11,7 +11,7 @@ mkstubs() {
     local n
     for n in swayidle grim slurp wl-copy notify-send gammastep pgrep pkill pactl \
              nm-applet blueman-applet update-notifier remmina xdg-user-dirs-gtk-update \
-             brave-browser deja-dup-monitor; do
+             brave-browser deja-dup-monitor xclip; do
         printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$n" > "$T/bin/$n"
     done
     # stateful: swayidle creates $T/running, pkill removes it, pgrep reports it
@@ -117,6 +117,42 @@ check "nightlight starts gammastep" logged "gammastep -m wayland"
 
 check "powermenu has swaymsg exit once" test "$(grep -c 'swaymsg exit' "$SRC/powermenu.sh")" -eq 1
 check "powermenu has no i3-msg" test "$(grep -c 'i3-msg' "$SRC/powermenu.sh")" -eq 0
+
+# sway-session.sh: stub sway records its env
+mkstubs
+printf '#!/bin/bash\necho "sway $*" >> "$LOG"\nfor v in XDG_CURRENT_DESKTOP XDG_SESSION_TYPE GTK_THEME QT_QPA_PLATFORM ELECTRON_OZONE_PLATFORM_HINT; do echo "$v=${!v}" >> "$LOG"; done\n' > "$T/bin/sway"
+chmod +x "$T/bin/sway"
+run sway-session.sh; rc=$?
+check "session exit 0" test $rc -eq 0
+check "session creates sway.log" test -f "$T/home/.local/state/sway/sway.log"
+for p in "sway --unsupported-gpu" "XDG_CURRENT_DESKTOP=sway" "XDG_SESSION_TYPE=wayland" \
+         "GTK_THEME=Material-Black-Mango" "QT_QPA_PLATFORM=wayland;xcb" "ELECTRON_OZONE_PLATFORM_HINT=auto"; do
+    check "session: $p" logged "$p"
+done
+run sway-session.sh
+check "session rotates log" test -f "$T/home/.local/state/sway/sway.log.old"
+
+check "sway.desktop validates" desktop-file-validate "$SRC/sway.desktop"
+check "sway.desktop name" grep -q '^Name=Sway (NVIDIA)$' "$SRC/sway.desktop"
+check "sway.desktop exec" grep -q '^Exec=/usr/local/bin/sway-session$' "$SRC/sway.desktop"
+check "portals conf exists" grep -q '^org.freedesktop.impl.portal.ScreenCast=wlr$' "$SRC/../../config/xdg-desktop-portal/sway-portals.conf"
+
+# c() clipboard helper
+ZF="$SRC/../../config/zsh/.zshrc_functions"
+mkstubs; printf '#!/bin/bash\necho "wl-copy $*" >> "$LOG"; cat >/dev/null\n' > "$T/bin/wl-copy"
+printf '#!/bin/bash\necho "xclip $*" >> "$LOG"; cat >/dev/null\n' > "$T/bin/xclip"; chmod +x "$T/bin/"*
+PATH="$T/bin:$PATH" WAYLAND_DISPLAY=x DISPLAY=:0 LOG="$T/log" zsh -c "source '$ZF'; echo hi | c"
+check "c() uses wl-copy on wayland" logged "wl-copy"
+check "c() wayland: no xclip" notlogged "xclip"
+: > "$T/log"
+env -u WAYLAND_DISPLAY PATH="$T/bin:$PATH" DISPLAY=:0 LOG="$T/log" zsh -c "source '$ZF'; echo hi | c"
+check "c() uses xclip on X11" logged "xclip -selection clipboard"
+
+# main.sh menu
+out=$(printf '9\n' | bash "$SRC/../../main.sh" 2>&1); rc=$?
+check "main.sh invalid exits non-zero" test $rc -ne 0
+check "main.sh invalid message" grep -q 'Invalid option' <<<"$out"
+check "main.sh has Sway setup once" test "$(grep -c 'Sway setup' "$SRC/../../main.sh")" -eq 1
 
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

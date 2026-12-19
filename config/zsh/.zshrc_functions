@@ -1,6 +1,8 @@
 c() {
   if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
     clip.exe
+  elif [[ -n "$WAYLAND_DISPLAY" ]] && command -v wl-copy &>/dev/null; then
+    wl-copy
   elif [[ -n "$DISPLAY" || -n "$WAYLAND_DISPLAY" ]]; then
     xclip -selection clipboard
   elif [[ -n "$SSH_CLIENT" || -n "$SSH_TTY" ]]; then
