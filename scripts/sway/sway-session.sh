@@ -12,9 +12,15 @@ log="$HOME/.local/state/sway/sway.log"
 [ -f "$log" ] && mv -f "$log" "$log.old"
 # Run sway as a child (no exec) so the session env it pushed into systemd/D-Bus
 # can be cleared afterwards; otherwise a surviving user manager would hand dead
-# WAYLAND_DISPLAY/SWAYSOCK to a later i3 login.
-sway --unsupported-gpu "$@" >"$log" 2>&1
-rc=$?
-systemctl --user unset-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP || true
-dbus-update-activation-environment --systemd WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE= || true
-exit $rc
+# WAYLAND_DISPLAY/SWAYSOCK to a later i3 login. Signals are forwarded to sway.
+sway --unsupported-gpu "$@" >"$log" 2>&1 &
+pid=$!
+trap 'kill -TERM "$pid" 2>/dev/null' TERM HUP INT
+wait "$pid"; rc=$?
+if [ "$rc" -gt 128 ] && kill -0 "$pid" 2>/dev/null; then
+    wait "$pid"; rc=$?
+fi
+trap - TERM HUP INT
+dbus-update-activation-environment --systemd DISPLAY= WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE= || true
+systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP || true
+exit "$rc"

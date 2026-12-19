@@ -159,8 +159,8 @@ for p in "sway --unsupported-gpu" "XDG_CURRENT_DESKTOP=sway" "XDG_SESSION_TYPE=w
          "GTK_THEME=Material-Black-Mango" "QT_QPA_PLATFORM=wayland;xcb" "ELECTRON_OZONE_PLATFORM_HINT=auto"; do
     check "session: $p" logged "$p"
 done
-check "session: unset-environment after sway" before "sway --unsupported-gpu" "systemctl --user unset-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP"
-check "session: dbus reset after sway" before "sway --unsupported-gpu" "dbus-update-activation-environment --systemd WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE="
+check "session: unset-environment after sway" before "sway --unsupported-gpu" "systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP"
+check "session: dbus reset after sway" before "sway --unsupported-gpu" "dbus-update-activation-environment --systemd DISPLAY= WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE="
 run sway-session.sh
 check "session rotates log" test -f "$T/home/.local/state/sway/sway.log.old"
 
@@ -171,6 +171,30 @@ check "session: cleanup runs even when sway fails" logged "unset-environment"
 printf '#!/bin/bash\necho "systemctl $*" >> "$LOG"; exit 1\n' > "$T/bin/systemctl"
 run sway-session.sh; rc=$?
 check "session: failing systemctl keeps sway exit code" test $rc -eq 3
+
+check "session: dbus reset before unset-environment" before "dbus-update-activation-environment --systemd DISPLAY=" "systemctl --user unset-environment"
+
+# SIGTERM to the wrapper is forwarded to sway; cleanup still runs
+mkstubs
+cat > "$T/bin/sway" <<'EOS'
+#!/bin/bash
+echo "sway started" >> "$LOG"
+/bin/sleep 30 & sp=$!
+trap 'echo "sway got TERM" >> "$LOG"; kill $sp 2>/dev/null; exit 143' TERM
+wait
+EOS
+chmod +x "$T/bin/sway"
+run sway-session.sh & wpid=$!
+for _ in $(seq 50); do logged "sway started" && break; command sleep 0.1; done
+kill -TERM $wpid
+for _ in $(seq 50); do kill -0 $wpid 2>/dev/null || break; command sleep 0.1; done
+if kill -0 $wpid 2>/dev/null; then wrapper_alive=1; kill -KILL $wpid 2>/dev/null; else wrapper_alive=0; fi
+wait $wpid 2>/dev/null; rc=$?
+check "signal: wrapper exited" test $wrapper_alive -eq 0
+check "signal: sway got TERM" logged "sway got TERM"
+check "signal: dbus reset after sway TERM" before "sway got TERM" "dbus-update-activation-environment --systemd DISPLAY="
+check "signal: unset after dbus reset" before "dbus-update-activation-environment --systemd DISPLAY=" "systemctl --user unset-environment"
+check "signal: exit status 143" test $rc -eq 143
 
 check "sway.desktop validates" desktop-file-validate "$SRC/sway.desktop"
 check "sway.desktop name" grep -q '^Name=Sway (NVIDIA)$' "$SRC/sway.desktop"
