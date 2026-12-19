@@ -208,3 +208,28 @@ A failure that can't be fixed with Ubuntu's archive is **accepted as a known iss
 - Any NVIDIA environment variables, added only if a test shows a need.
 - Whether `brave-flags.conf` moves into dotfiles.
 - How the "Sway setup" step in `main.sh` is structured, as long as the existing menu options keep working unchanged.
+
+## Measured IDs (phase A, 2026-12-19)
+
+Measured in nested sway 1.11 with `swaymsg -t get_tree`.
+
+| App | app_id (native Wayland) | notes |
+|---|---|---|
+| Brave main window | `brave-browser` | xdg_shell |
+| Brave Spotify web app | not measured (needs real profile) | Chromium PWAs on Wayland use `brave-<appid>-Default` |
+| VS Code | `com.microsoft.VSCode` | i3 used class `code`; XWayland class would be `Code` |
+| Slack | `slack` | i3 used class `slack` |
+| Discord | `discord` | |
+| mpv | `mpv` | |
+| Stremio 4.4.168 flatpak | `com.stremio.stremio` | native Wayland (Qt), i3 class `Stremio\|stremio` |
+| Sober flatpak | `org.vinegarhq.Sober` | native Wayland |
+| Steam | not measured (always XWayland) | class `steam` |
+| Thunar | `thunar` | no rule needed |
+| Ghostty | `com.mitchellh.ghostty` | no rule needed |
+| Yad | `yad` | already handled in config/sway/config |
+
+Notes:
+- Jellyfin desktop and PPSSPP are dropped (user decision); no rules for them.
+- Nested sway needed `WLR_RENDERER=vulkan` on NVIDIA (GLES2 fails with "EGLImage not supported / Failed to create FBO"). Decide for the real session in phase B.
+- The flatpak NVIDIA GL extension had to be updated to 580-196-07 after the driver upgrade (fixed with `flatpak update`).
+- sway splits commands on commas, so `exec` arguments containing commas (gnome-keyring `--components=pkcs11,secrets,ssh`) must be quoted.

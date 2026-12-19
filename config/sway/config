@@ -20,7 +20,7 @@ input type:keyboard {
 }
 
 # Startup
-exec gnome-keyring-daemon --start --components=pkcs11,secrets,ssh
+exec "gnome-keyring-daemon --start --components=pkcs11,secrets,ssh"
 exec ~/dotfiles/scripts/sway/autostart.sh
 exec ~/dotfiles/scripts/sway/idle.sh
 exec_always /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1

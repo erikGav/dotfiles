@@ -164,5 +164,15 @@ check "sway_setup stows config as user" grep -qF '(cd "$DOTFILES_DIR/config" && 
 check "sway_setup does not call run_stow" test "$(grep -c 'run_stow' <<<"$SF")" -eq 0
 check "sway_setup has no sudo stow" test "$(grep -E '_sudo.*stow|sudo.*stow' <<<"$SF" | wc -l)" -eq 0
 
+# Window rules + exec comma safety
+SC="$SRC/../../config/sway"
+for m in 'app_id="^brave-browser$"' 'app_id="^brave-.*-Default$"' 'app_id="^com\.microsoft\.VSCode$"' \
+         'app_id="^slack$"' 'app_id="^discord$"' 'app_id="^org\.vinegarhq\.Sober$"' \
+         'app_id="^mpv$"' 'app_id="^com\.stremio\.stremio$"' 'class="^steam$"'; do
+    check "rules.conf has $m" grep -qF -- "$m" "$SC/rules.conf"
+done
+check "rules.conf has no jellyfin/ppsspp" test "$(grep -ciE 'jellyfin|ppsspp' "$SC/rules.conf")" -eq 0
+check "no unquoted comma in exec lines" test "$(grep -E '^[[:space:]]*(bindsym[^#]* )?exec(_always)?[[:space:]]+[^"'"'"'[:space:]][^#]*,' "$SC/config" | wc -l)" -eq 0
+
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]
