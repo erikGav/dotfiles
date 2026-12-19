@@ -166,11 +166,20 @@ check "sway_setup has no sudo stow" test "$(grep -E '_sudo.*stow|sudo.*stow' <<<
 
 # Window rules + exec comma safety
 SC="$SRC/../../config/sway"
-for m in 'app_id="^brave-browser$"' 'app_id="^brave-.*-Default$"' 'app_id="^(code|com\.microsoft\.VSCode)$"' \
-         'app_id="^slack$"' 'app_id="^discord$"' 'app_id="^org\.vinegarhq\.Sober$"' \
-         'app_id="^mpv$"' 'app_id="^com\.stremio\.stremio$"' 'class="^steam$"'; do
-    check "rules.conf has $m" grep -qF -- "$m" "$SC/rules.conf"
-done
+while IFS='|' read -r ws m; do # matcher must be on an assign line with the expected workspace
+    check "rules.conf assigns $m to $ws" grep -qx -e "$ws" <(grep '^assign ' "$SC/rules.conf" | grep -F -e "$m" | awk '{print $NF}')
+done <<'RULES'
+$ws1|app_id="^brave-browser$"
+$ws2|app_id="^(code|com\.microsoft\.VSCode)$"
+$ws3|app_id="^slack$"
+$ws3|app_id="^discord$"
+$ws8|class="^steam$"
+$ws8|app_id="^org\.vinegarhq\.Sober$"
+$ws9|app_id="^mpv$"
+$ws9|app_id="^com\.stremio\.stremio$"
+$ws10|app_id="^brave-.*-Default$"
+$ws10|class="Brave-browser" title="^Spotify$"
+RULES
 check "rules.conf has no jellyfin/ppsspp" test "$(grep -ciE 'jellyfin|ppsspp' "$SC/rules.conf")" -eq 0
 check "no unquoted comma in exec lines" test "$(grep -E '^[[:space:]]*(bindsym[^#]* )?exec(_always)?[[:space:]]+[^"'"'"'[:space:]][^#]*,' "$SC/config" | wc -l)" -eq 0
 
