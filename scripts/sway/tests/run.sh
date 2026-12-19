@@ -11,7 +11,7 @@ mkstubs() {
     local n
     for n in swayidle grim slurp wl-copy notify-send gammastep pgrep pkill pactl \
              nm-applet blueman-applet update-notifier remmina xdg-user-dirs-gtk-update \
-             brave-browser deja-dup-monitor xclip; do
+             brave-browser deja-dup-monitor xclip systemctl dbus-update-activation-environment; do
         printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$n" > "$T/bin/$n"
     done
     # stateful: swayidle creates $T/running, pkill removes it, pgrep reports it
@@ -52,6 +52,27 @@ for p in "nm-applet --indicator" "blueman-applet" "update-notifier" "deja-dup-mo
          "slack-work-hours.sh" "pactl set-sink-volume @DEFAULT_SINK@ 100%"; do
     check "autostart logs: $p" logged "$p"
 done
+
+# Portal/env refresh must run before any app launch
+lineof() { grep -nF -- "$1" "$T/log" | head -1 | cut -d: -f1; }
+before() { local a b; a=$(lineof "$1"); b=$(lineof "$2"); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
+mkstubs; run autostart.sh; settle
+check "autostart: systemctl import-environment" logged "systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE"
+check "autostart: dbus-update-activation-environment" logged "dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland"
+check "autostart: portal restart" logged "systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr"
+check "autostart: import before dbus-update" before "import-environment" "dbus-update-activation-environment"
+check "autostart: dbus-update before restart" before "dbus-update-activation-environment" "restart xdg-desktop-portal"
+check "autostart: restart before nm-applet" before "restart xdg-desktop-portal" "nm-applet"
+check "autostart: restart before brave" before "restart xdg-desktop-portal" "brave-browser"
+mkstubs; SWAY_NESTED=1 run autostart.sh; settle
+check "nested autostart: no systemctl" notlogged "systemctl"
+check "nested autostart: no dbus-update" notlogged "dbus-update-activation-environment"
+mkstubs; printf '#!/bin/bash\necho "systemctl $*" >> "$LOG"; exit 1\n' > "$T/bin/systemctl"
+run autostart.sh; rc=$?; settle
+check "failing systemctl: exit 0" test $rc -eq 0
+check "failing systemctl: restart attempted" logged "restart xdg-desktop-portal"
+check "failing systemctl: brave still launched" logged "brave-browser"
+check "failing systemctl: slack-work-hours still launched" logged "slack-work-hours.sh"
 
 # Minimal system PATH so the real remmina/brave/etc. can never be found or started
 mkdir -p "$T/sys"; for b in dirname readlink date mkdir touch rm cat; do ln -sf "$(command -v $b)" "$T/sys/$b"; done

@@ -2,6 +2,13 @@
 # Sway session autostart. Skipped entirely in nested (test) sessions.
 [ "${SWAY_NESTED:-}" = "1" ] && exit 0
 
+# Push the sway env into systemd/D-Bus and restart portals that may still hold a
+# previous (e.g. i3) session's env. Synchronous, before any app launches.
+# Failures (missing/failed units or tools) must never abort autostart.
+systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
+dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland || true
+systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr || true
+
 DEJA_DUP_MONITOR="${DEJA_DUP_MONITOR:-/usr/libexec/deja-dup/deja-dup-monitor}"
 
 cmds=(
