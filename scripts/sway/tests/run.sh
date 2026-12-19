@@ -120,12 +120,12 @@ check "powermenu has no i3-msg" test "$(grep -c 'i3-msg' "$SRC/powermenu.sh")" -
 
 # sway-session.sh: stub sway records its env
 mkstubs
-printf '#!/bin/bash\necho "sway $*" >> "$LOG"\nfor v in XDG_CURRENT_DESKTOP XDG_SESSION_TYPE GTK_THEME QT_QPA_PLATFORM ELECTRON_OZONE_PLATFORM_HINT; do echo "$v=${!v}" >> "$LOG"; done\n' > "$T/bin/sway"
+printf '#!/bin/bash\necho "sway $*" >> "$LOG"\nfor v in XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE GTK_THEME QT_QPA_PLATFORM ELECTRON_OZONE_PLATFORM_HINT; do echo "$v=${!v}" >> "$LOG"; done\n' > "$T/bin/sway"
 chmod +x "$T/bin/sway"
 run sway-session.sh; rc=$?
 check "session exit 0" test $rc -eq 0
 check "session creates sway.log" test -f "$T/home/.local/state/sway/sway.log"
-for p in "sway --unsupported-gpu" "XDG_CURRENT_DESKTOP=sway" "XDG_SESSION_TYPE=wayland" \
+for p in "sway --unsupported-gpu" "XDG_CURRENT_DESKTOP=sway" "XDG_SESSION_TYPE=wayland" "XDG_SESSION_DESKTOP=sway" \
          "GTK_THEME=Material-Black-Mango" "QT_QPA_PLATFORM=wayland;xcb" "ELECTRON_OZONE_PLATFORM_HINT=auto"; do
     check "session: $p" logged "$p"
 done
@@ -135,7 +135,11 @@ check "session rotates log" test -f "$T/home/.local/state/sway/sway.log.old"
 check "sway.desktop validates" desktop-file-validate "$SRC/sway.desktop"
 check "sway.desktop name" grep -q '^Name=Sway (NVIDIA)$' "$SRC/sway.desktop"
 check "sway.desktop exec" grep -q '^Exec=/usr/local/bin/sway-session$' "$SRC/sway.desktop"
-check "portals conf exists" grep -q '^org.freedesktop.impl.portal.ScreenCast=wlr$' "$SRC/../../config/xdg-desktop-portal/sway-portals.conf"
+PC="$SRC/../../config/xdg-desktop-portal/sway-portals.conf"
+check "portals default=gtk" grep -qx 'default=gtk' "$PC"
+check "portals Screenshot=wlr" grep -qx 'org.freedesktop.impl.portal.Screenshot=wlr' "$PC"
+check "portals ScreenCast=wlr" grep -qx 'org.freedesktop.impl.portal.ScreenCast=wlr' "$PC"
+check "sway config includes /etc/sway/config.d/*" grep -qx 'include /etc/sway/config.d/\*' "$SRC/../../config/sway/config"
 
 # c() clipboard helper
 ZF="$SRC/../../config/zsh/.zshrc_functions"
