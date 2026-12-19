@@ -259,8 +259,12 @@ function sway_setup() {
     echo "==> [4/5] Creating directories..."
     mkdir -p "$HOME/Pictures/Screenshots" "$HOME/.local/state/sway" || return 1
 
-    echo "==> [5/5] Stowing dotfiles..."
-    run_stow || return 1
+    # Run as the invoking user: ~ in config/.stowrc must expand to this user home
+    echo "==> [5/5] Stowing config/ into ~/.config..."
+    (cd "$DOTFILES_DIR/config" && stow .) || {
+        echo "Error stowing config"
+        return 1
+    }
 
     echo "sway setup finished."
 }

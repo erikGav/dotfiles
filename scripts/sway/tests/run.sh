@@ -158,5 +158,11 @@ check "main.sh invalid exits non-zero" test $rc -ne 0
 check "main.sh invalid message" grep -q 'Invalid option' <<<"$out"
 check "main.sh has Sway setup once" test "$(grep -c 'Sway setup' "$SRC/../../main.sh")" -eq 1
 
+SF=$(sed -n '/^function sway_setup()/,/^}/p' "$SRC/../../main.sh")
+check "sway_setup extracted" test -n "$SF"
+check "sway_setup stows config as user" grep -qF '(cd "$DOTFILES_DIR/config" && stow .)' <<<"$SF"
+check "sway_setup does not call run_stow" test "$(grep -c 'run_stow' <<<"$SF")" -eq 0
+check "sway_setup has no sudo stow" test "$(grep -E '_sudo.*stow|sudo.*stow' <<<"$SF" | wc -l)" -eq 0
+
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]
