@@ -11,7 +11,7 @@ mkstubs() {
     local n
     for n in swayidle grim slurp wl-copy notify-send gammastep pgrep pkill pactl \
              nm-applet blueman-applet update-notifier remmina xdg-user-dirs-gtk-update \
-             brave-browser deja-dup-monitor xclip systemctl dbus-update-activation-environment; do
+             brave-browser deja-dup-monitor xclip systemctl dbus-update-activation-environment amixer; do
         printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$n" > "$T/bin/$n"
     done
     # stateful: swayidle creates $T/running, pkill removes it, pgrep reports it
@@ -29,7 +29,7 @@ mkstubs() {
 
 run() { # run script with env; usage: run script [args]
     local s=$1; shift
-    HOME="$T/home" LOG="$T/log" T_RUN="$T/running" PATH="$T/bin:${BASEPATH:-$PATH}" \
+    ASOUND_CARDS="${ASOUND_CARDS:-$T/nocards}" HOME="$T/home" LOG="$T/log" T_RUN="$T/running" PATH="$T/bin:${BASEPATH:-$PATH}" \
         DEJA_DUP_MONITOR="$T/bin/deja-dup-monitor" /bin/bash "$SRC/$s" "$@"
 }
 
@@ -50,10 +50,11 @@ check "nested idle starts nothing" logempty
 mkstubs; run autostart.sh; rc=$?; settle
 check "autostart exit 0" test $rc -eq 0
 for p in "nm-applet --indicator" "blueman-applet" "update-notifier" "deja-dup-monitor" \
-         "remmina -i" "xdg-user-dirs-gtk-update" "gammastep -m wayland" "brave-browser" \
+         "xdg-user-dirs-gtk-update" "gammastep -m wayland" "brave-browser" \
          "slack-work-hours.sh" "pactl set-sink-volume @DEFAULT_SINK@ 100%"; do
     check "autostart logs: $p" logged "$p"
 done
+check "autostart does not launch remmina" notlogged "remmina"
 
 # Portal/env refresh must run before any app launch
 lineof() { grep -nF -- "$1" "$T/log" | head -1 | cut -d: -f1; }
@@ -83,12 +84,32 @@ check "failing systemctl: restart attempted" logged "restart xdg-desktop-portal"
 check "failing systemctl: brave still launched" logged "brave-browser"
 check "failing systemctl: slack-work-hours still launched" logged "slack-work-hours.sh"
 
-# Minimal system PATH so the real remmina/brave/etc. can never be found or started
+# Minimal system PATH so the real blueman/brave/etc. can never be found or started
 mkdir -p "$T/sys"; for b in dirname readlink date mkdir touch rm cat; do ln -sf "$(command -v $b)" "$T/sys/$b"; done
-mkstubs; rm "$T/bin/remmina"; BASEPATH="$T/sys" run autostart.sh; rc=$?; settle
-check "autostart without remmina exits 0" test $rc -eq 0
-check "autostart without remmina skips it" notlogged "remmina"
-check "autostart without remmina still starts brave" logged "brave-browser"
+mkstubs; rm "$T/bin/blueman-applet"; BASEPATH="$T/sys" run autostart.sh; rc=$?; settle
+check "autostart without blueman exits 0" test $rc -eq 0
+check "autostart without blueman skips it" notlogged "blueman-applet"
+check "autostart without blueman still starts brave" logged "brave-browser"
+
+# USB DAC volume reset (never the real amixer; cards file is faked)
+printf ' 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n                      HDA Intel PCH at 0xf7e00000\n 1 [Audio          ]: USB-Audio - USB HIFI Audio\n                      Feixiang USB HIFI Audio at usb-0000:00:14.0-1\n' > "$T/cards"
+printf ' 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n' > "$T/cards_none"
+mkstubs; ASOUND_CARDS="$T/cards" run autostart.sh; rc=$?; settle
+check "dac: exit 0" test $rc -eq 0
+check "dac: amixer sets PCM 100% on card 1" logged "amixer -q -c 1 sset PCM 100%"
+check "dac: amixer before brave" before "amixer" "brave-browser"
+check "dac: restart before amixer" before "restart xdg-desktop-portal" "amixer"
+mkstubs; ASOUND_CARDS="$T/cards_none" run autostart.sh; rc=$?; settle
+check "no dac: exit 0" test $rc -eq 0
+check "no dac: amixer not called" notlogged "amixer"
+check "no dac: brave still launched" logged "brave-browser"
+mkstubs; ASOUND_CARDS="$T/cards" SWAY_NESTED=1 run autostart.sh; settle
+check "nested dac: nothing called" logempty
+mkstubs; printf '#!/bin/bash\necho "amixer $*" >> "$LOG"; exit 1\n' > "$T/bin/amixer"
+ASOUND_CARDS="$T/cards" run autostart.sh; rc=$?; settle
+check "failing amixer: exit 0" test $rc -eq 0
+check "failing amixer: attempted" logged "amixer -q -c 1 sset PCM 100%"
+check "failing amixer: brave still launched" logged "brave-browser"
 
 mkstubs; run idle.sh; settle
 for p in "swayidle -w" "timeout 600" "timeout 900" "before-sleep" "lock" "locked.png"; do

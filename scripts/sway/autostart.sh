@@ -9,6 +9,15 @@ systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT
 dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland GTK_THEME || true
 timeout "${SWAY_PORTAL_RESTART_TIMEOUT:-20}" systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr || true
 
+# The USB DAC's hardware PCM control is not driven by PipeWire, and the GDM greeter
+# leaves it at -18 dB. Reset it to max. Must never abort autostart.
+if command -v amixer >/dev/null 2>&1; then
+    dac_idx=$(awk '/USB HIFI Audio/ {print $1; exit}' "${ASOUND_CARDS:-/proc/asound/cards}" 2>/dev/null)
+    if [ -n "$dac_idx" ]; then
+        amixer -q -c "$dac_idx" sset PCM 100% || true
+    fi
+fi
+
 DEJA_DUP_MONITOR="${DEJA_DUP_MONITOR:-/usr/libexec/deja-dup/deja-dup-monitor}"
 
 cmds=(
@@ -16,7 +25,6 @@ cmds=(
     "blueman-applet"
     "update-notifier"
     "$DEJA_DUP_MONITOR"
-    "remmina -i"
     "xdg-user-dirs-gtk-update"
     "gammastep -m wayland"
     "brave-browser"
