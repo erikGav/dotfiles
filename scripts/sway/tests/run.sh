@@ -14,6 +14,10 @@ mkstubs() {
              brave-browser deja-dup-monitor; do
         printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$n" > "$T/bin/$n"
     done
+    # stateful: swayidle creates $T/running, pkill removes it, pgrep reports it
+    printf '#!/bin/bash\necho "swayidle $*" >> "$LOG"; touch "$T_RUN"\n' > "$T/bin/swayidle"
+    printf '#!/bin/bash\necho "pkill $*" >> "$LOG"; rm -f "$T_RUN"\n' > "$T/bin/pkill"
+    printf '#!/bin/bash\necho "pgrep $*" >> "$LOG"; [ -e "$T_RUN" ]\n' > "$T/bin/pgrep"
     printf '#!/bin/bash\n:\n' > "$T/bin/sleep"
     # setsid -f: log, then run the command detached (it is itself a logging stub)
     printf '#!/bin/bash\necho "setsid $*" >> "$LOG"\nshift\n"$@" >/dev/null 2>&1 &\n' > "$T/bin/setsid"
@@ -23,7 +27,7 @@ mkstubs() {
 
 run() { # run script with env; usage: run script [args]
     local s=$1; shift
-    HOME="$T/home" LOG="$T/log" PATH="$T/bin:${BASEPATH:-$PATH}" \
+    HOME="$T/home" LOG="$T/log" T_RUN="$T/running" PATH="$T/bin:${BASEPATH:-$PATH}" \
         DEJA_DUP_MONITOR="$T/bin/deja-dup-monitor" /bin/bash "$SRC/$s" "$@"
 }
 
@@ -61,14 +65,35 @@ for p in "swayidle -w" "timeout 600" "timeout 900" "before-sleep" "lock" "locked
     check "idle logs: $p" logged "$p"
 done
 
-mkstubs; run toggle-idle.sh; settle
-check "toggle-idle 1: state file created" test -f "$T/home/.lock_disabled_state"
+starts() { grep -c 'setsid -f .*idle.sh' "$T/log"; }
+running() { [ -e "$T/running" ]; }
+state() { [ -f "$T/home/.lock_disabled_state" ]; }
+
+# running -> toggle once: disabled
+mkstubs; touch "$T/running"; run toggle-idle.sh; settle
+check "toggle-idle 1: state file created" state
 check "toggle-idle 1: pkill -x swayidle" logged "pkill -x swayidle"
+check "toggle-idle 1: swayidle stopped" test ! -e "$T/running"
 check "toggle-idle 1: notified" logged "notify-send -t 1300 Screen Lock Disabled"
+# toggle twice from running: exactly one start, state absent, running
 run toggle-idle.sh; settle
 check "toggle-idle 2: state file removed" test ! -f "$T/home/.lock_disabled_state"
-check "toggle-idle 2: idle.sh started once" test "$(grep -c 'setsid -f .*idle.sh' "$T/log")" -eq 1
+check "toggle-idle 2: idle.sh started once" test "$(starts)" -eq 1
+check "toggle-idle 2: swayidle running" running
 check "toggle-idle 2: notified" logged "notify-send -t 1300 Screen Lock Enabled"
+# already running with stale state file: must not start a second one
+mkstubs; touch "$T/running" "$T/home/.lock_disabled_state"; run toggle-idle.sh; settle
+check "stale state + running: toggle disables" test ! -e "$T/running"
+check "stale state + running: no start" test "$(starts)" -eq 0
+check "stale state + running: state consistent" state
+check "stale state + running: notified Disabled" logged "Screen Lock Disabled"
+# dead swayidle, state file absent: toggle enables (starts one)
+mkstubs; run toggle-idle.sh; settle
+check "dead swayidle: starts one" test "$(starts)" -eq 1
+check "dead swayidle: running, no state" running
+# idle.sh clears a stale state file
+mkstubs; touch "$T/home/.lock_disabled_state"; run idle.sh; settle
+check "idle.sh clears stale state file" test ! -f "$T/home/.lock_disabled_state"
 
 mkstubs; printf '#!/bin/bash\necho "slurp" >> "$LOG"; exit 1\n' > "$T/bin/slurp"
 run screenshot.sh area; rc=$?

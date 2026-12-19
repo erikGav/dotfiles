@@ -2,6 +2,9 @@
 # Lock after 10 min, outputs off after 15 min, lock before sleep.
 [ "${SWAY_NESTED:-}" = "1" ] && exit 0
 
+# Idle is being (re)started: clear any stale "disabled" mirror from a previous session
+rm -f "$HOME/.lock_disabled_state"
+
 LOCK="swaylock -f -i $HOME/dotfiles/scripts/misc/locked.png"
 
 exec swayidle -w \
