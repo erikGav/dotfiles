@@ -61,3 +61,7 @@ window#waybar {
 #language {
   color: #00BFFF;
 }
+
+#pulseaudio {
+  color: #ffffff;
+}

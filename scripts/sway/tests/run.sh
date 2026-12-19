@@ -325,5 +325,6 @@ check "spotify regex rejects main-window title" bash -c '! grep -qP "^Spotify(?!
 check "rules.conf has no jellyfin/ppsspp" test "$(grep -ciE 'jellyfin|ppsspp' "$SC/rules.conf")" -eq 0
 check "no unquoted comma in exec lines" test "$(grep -E '^[[:space:]]*(bindsym[^#]* )?exec(_always)?[[:space:]]+[^"'"'"'[:space:]][^#]*,' "$SC/config" | wc -l)" -eq 0
 
+check "waybar volume text is white" awk '/^#pulseaudio \{/{f=1} f&&/color: #ffffff;/{ok=1} f&&/\}/{f=0} END{exit !ok}' config/waybar/style.css
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]
