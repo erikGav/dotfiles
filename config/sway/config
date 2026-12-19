@@ -1,0 +1,148 @@
+# Sway config, ported from config/i3/config
+# Sway must be started with --unsupported-gpu (NVIDIA).
+
+set $mod Mod4
+set $term ghostty
+set $filemanager thunar
+
+font pango:MesloLGS NF 10
+
+# Display
+output DP-1 mode 3440x1440@144Hz
+output * bg ~/dotfiles/scripts/misc/wallpaper.jpeg fill
+
+# Keyboard layout switching via XKB (Super+Space cycles us/il/ru).
+# $mod+space is intentionally NOT bound to "focus mode_toggle" (that was i3-only).
+# If wanted later, suggestions: $mod+Shift+f or $mod+grave -> focus mode_toggle
+input type:keyboard {
+    xkb_layout us,il,ru
+    xkb_options grp:win_space_toggle
+}
+
+# Startup
+exec gnome-keyring-daemon --start --components=pkcs11,secrets,ssh
+exec bash -c "sleep 3 && pactl set-sink-volume @DEFAULT_SINK@ 100%"
+exec ~/dotfiles/scripts/sway/autostart.sh
+exec ~/dotfiles/scripts/sway/idle.sh
+exec_always /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
+
+# Volume
+bindsym XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +10%
+bindsym XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -10%
+bindsym XF86AudioMute        exec pactl set-sink-mute @DEFAULT_SINK@ toggle
+bindsym XF86AudioMicMute     exec pactl set-source-mute @DEFAULT_SOURCE@ toggle
+
+# Screenshots
+bindsym Print       exec ~/dotfiles/scripts/sway/screenshot.sh area
+bindsym Shift+Print exec ~/dotfiles/scripts/sway/screenshot.sh full
+
+floating_modifier $mod
+tiling_drag enable
+
+bindsym $mod+Shift+q kill
+bindsym $mod+Return  exec $term
+bindsym $mod+l       exec swaylock -f -i ~/dotfiles/scripts/misc/locked.png
+
+bindsym $mod+Up    focus up
+bindsym $mod+Down  focus down
+bindsym $mod+Left  focus left
+bindsym $mod+Right focus right
+
+bindsym $mod+Shift+Up    move up
+bindsym $mod+Shift+Down  move down
+bindsym $mod+Shift+Left  move left
+bindsym $mod+Shift+Right move right
+
+bindsym $mod+h split h
+bindsym $mod+v split v
+bindsym $mod+f fullscreen toggle
+
+bindsym $mod+a     focus parent
+bindsym $mod+Shift+space floating toggle
+
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r reload
+
+mode "resize" {
+        bindsym k         resize grow   height 10 px or 10 ppt
+        bindsym l         resize shrink height 10 px or 10 ppt
+        bindsym j         resize shrink width  10 px or 10 ppt
+        bindsym semicolon resize grow   width  10 px or 10 ppt
+
+        bindsym Left  resize shrink width  10 px or 10 ppt
+        bindsym Down  resize grow   height 10 px or 10 ppt
+        bindsym Up    resize shrink height 10 px or 10 ppt
+        bindsym Right resize grow   width  10 px or 10 ppt
+
+        bindsym Return mode "default"
+        bindsym Escape mode "default"
+        bindsym $mod+r mode "default"
+}
+
+bindsym $mod+r mode "resize"
+
+hide_edge_borders both
+
+client.focused             #ebb677    #1b1c27     #af8360
+client.focused_inactive    #cea275    #1b1c27     #6d5746
+client.unfocused           #52453c    #1b1c27     #8f694f
+client.urgent              #783d38    #1b1c27     #ebb677
+client.placeholder         #6d5746    #1b1c27     #af8360
+
+bar {
+    swaybar_command waybar
+}
+
+bindsym $mod+e       exec $filemanager
+bindsym $mod+d       exec rofi -show run
+bindsym $mod+s       exec ~/dotfiles/scripts/rofi/browser.sh
+bindsym $mod+End     exec ~/dotfiles/scripts/sway/toggle-nightlight.sh
+bindsym $mod+Tab     exec rofi -show window -window-sort-method workspace -window-format "{w}: {c} {t}"
+bindsym $mod+Ctrl+e  exec ~/dotfiles/scripts/rofi/filemanager.sh
+bindsym $mod+Shift+d exec rofi -show drun
+bindsym $mod+Shift+e exec rofi -show power-menu -modi "power-menu:~/dotfiles/scripts/sway/powermenu.sh --confirm='' --choices=lockscreen/logout/suspend/reboot/shutdown" -theme ~/.config/rofi/powermenu.rasi
+bindsym $mod+Shift+s exec ~/dotfiles/scripts/rofi/ssh.sh
+bindsym $mod+Shift+l exec ~/dotfiles/scripts/sway/toggle-idle.sh
+
+set $ws1  "1: "
+set $ws2  "2: "
+set $ws3  "3: "
+set $ws4  "4"
+set $ws5  "5"
+set $ws6  "6"
+set $ws7  "7"
+set $ws8  "8: "
+set $ws9  "9: "
+set $ws10 "10: "
+
+bindsym $mod+1 workspace $ws1
+bindsym $mod+2 workspace $ws2
+bindsym $mod+3 workspace $ws3
+bindsym $mod+4 workspace $ws4
+bindsym $mod+5 workspace $ws5
+bindsym $mod+6 workspace $ws6
+bindsym $mod+7 workspace $ws7
+bindsym $mod+8 workspace $ws8
+bindsym $mod+9 workspace $ws9
+bindsym $mod+0 workspace $ws10
+
+bindsym $mod+Ctrl+Left  workspace prev
+bindsym $mod+Ctrl+Right workspace next
+
+bindsym $mod+Shift+1 move container to workspace $ws1
+bindsym $mod+Shift+2 move container to workspace $ws2
+bindsym $mod+Shift+3 move container to workspace $ws3
+bindsym $mod+Shift+4 move container to workspace $ws4
+bindsym $mod+Shift+5 move container to workspace $ws5
+bindsym $mod+Shift+6 move container to workspace $ws6
+bindsym $mod+Shift+7 move container to workspace $ws7
+bindsym $mod+Shift+8 move container to workspace $ws8
+bindsym $mod+Shift+9 move container to workspace $ws9
+bindsym $mod+Shift+0 move container to workspace $ws10
+
+# Window rules (assign / for_window) live in rules.conf
+for_window [class="Yad"]  floating enable
+for_window [app_id="yad"] floating enable
+
+include rules.conf
+include /etc/sway/config.d/*
