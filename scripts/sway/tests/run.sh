@@ -249,9 +249,12 @@ $ws8|class="^steam$"
 $ws8|app_id="^org\.vinegarhq\.Sober$"
 $ws9|app_id="^mpv$"
 $ws9|app_id="^com\.stremio\.stremio$"
-$ws10|app_id="^brave-.*-Default$"
-$ws10|class="Brave-browser" title="^Spotify$"
+$ws10|app_id="^brave-pjibgclleladliembfgfagdaldikeohf-Default$"
+$ws10|class="Brave-browser" title="^Spotify"
 RULES
+check "no generic brave-.*-Default rule" test "$(grep -c 'brave-\.\*-Default' "$SC/rules.conf")" -eq 0
+check "ghostty for_window has border pixel, no title" grep -qE '^for_window \[app_id="\^com\\\.mitchellh\\\.ghostty\$"\][[:space:]]+border pixel 1' "$SC/rules.conf"
+check "waybar position is bottom" jq -e '.position == "bottom"' "$SC/../waybar/config.jsonc"
 check "rules.conf has no jellyfin/ppsspp" test "$(grep -ciE 'jellyfin|ppsspp' "$SC/rules.conf")" -eq 0
 check "no unquoted comma in exec lines" test "$(grep -E '^[[:space:]]*(bindsym[^#]* )?exec(_always)?[[:space:]]+[^"'"'"'[:space:]][^#]*,' "$SC/config" | wc -l)" -eq 0
 
