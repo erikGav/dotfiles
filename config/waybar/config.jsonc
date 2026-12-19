@@ -41,7 +41,7 @@
     "tooltip-format": "<tt>{calendar}</tt>"
   },
   "sway/language": {
-    "format": "{short}"
+    "format": "<span text_transform=\"uppercase\">{short}</span>"
   },
   "tray": {
     "spacing": 6

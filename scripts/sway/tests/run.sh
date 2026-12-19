@@ -297,6 +297,7 @@ check "no ghostty border rule left" test "$(grep -c 'ghostty.*border' "$SC/rules
 check "fullscreen inhibits idle" grep -qx 'for_window \[all\] inhibit_idle fullscreen' "$SC/config"
 check "polkit agent not exec_always" test "$(grep -c '^exec_always.*polkit' "$SC/config")" -eq 0
 check "polkit agent started via exec" grep -q '^exec /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1' "$SC/config"
+check "waybar language format is uppercase span" jq -e '."sway/language".format == "<span text_transform=\"uppercase\">{short}</span>"' "$SC/../waybar/config.jsonc"
 check "waybar position is bottom" jq -e '.position == "bottom"' "$SC/../waybar/config.jsonc"
 check "spotify regex matches web-app title" grep -qP '^Spotify(?!.* - Brave$)' <<<"Spotify - Web Player: Listen to Music, Podcasts, and Audiobooks Online"
 check "spotify regex rejects main-window title" bash -c '! grep -qP "^Spotify(?!.* - Brave\$)" <<<"Spotify - Web Player: Listen to Music - Brave"'
