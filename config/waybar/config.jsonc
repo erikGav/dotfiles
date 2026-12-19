@@ -1,0 +1,49 @@
+{
+  "layer": "top",
+  "position": "top",
+  "modules-left": ["sway/workspaces", "sway/mode"],
+  "modules-right": ["network", "cpu", "memory", "pulseaudio", "clock", "sway/language", "tray"],
+  "sway/workspaces": {
+    "disable-scroll": false,
+    "all-outputs": true,
+    "format": "{name}"
+  },
+  "sway/mode": {
+    "format": "{}"
+  },
+  "network": {
+    "interval": 10,
+    "format-wifi": "\uf1eb {essid} {ipaddr}",
+    "format-ethernet": "\uf796 {ifname} {ipaddr}",
+    "format-disconnected": "\uf071 disconnected",
+    "tooltip-format": "{ifname}: {ipaddr}/{cidr}",
+    "on-click-right": "sh -c \"ip -4 -o addr show | awk '!/ lo /{print \\$4}' | cut -d/ -f1 | head -1 | wl-copy\""
+  },
+  "cpu": {
+    "interval": 5,
+    "format": "\uf2db {usage}%"
+  },
+  "memory": {
+    "interval": 5,
+    "format": "\uf538 {used:0.1f}GiB"
+  },
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-muted": "\uf6a9 {volume}%",
+    "format-icons": {
+      "default": ["\uf027", "\uf028"]
+    },
+    "scroll-step": 10,
+    "on-click": "pactl set-sink-mute @DEFAULT_SINK@ toggle"
+  },
+  "clock": {
+    "format": "{:%a %d/%m/%Y %H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>"
+  },
+  "sway/language": {
+    "format": "{short}"
+  },
+  "tray": {
+    "spacing": 6
+  }
+}

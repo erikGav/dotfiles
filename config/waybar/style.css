@@ -1,0 +1,63 @@
+* {
+  font-family: "DejaVu Sans Condensed", "Font Awesome 7 Free", "Font Awesome 7 Brands";
+  font-size: 12pt;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+
+window#waybar {
+  background-color: #1b1c27;
+  color: #ebb677;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: #cea275;
+  background-color: #1b1c27;
+  border: 1px solid #52453c;
+}
+
+#workspaces button.focused {
+  color: #ebb677;
+  background-color: #783d38;
+  border-color: #783d38;
+}
+
+#workspaces button.visible {
+  color: #1b1c27;
+  background-color: #6d5746;
+  border-color: #cea275;
+}
+
+#workspaces button.urgent {
+  color: #1b1c27;
+  background-color: #ebb677;
+  border-color: #783d38;
+}
+
+#mode {
+  padding: 0 8px;
+  color: #ebb677;
+  background-color: #783d38;
+}
+
+#network,
+#cpu,
+#memory,
+#pulseaudio,
+#clock,
+#language,
+#tray {
+  padding: 0 10px;
+  color: #ebb677;
+  border-left: 1px solid #af8360;
+}
+
+#network {
+  color: #00FF00;
+}
+
+#language {
+  color: #00BFFF;
+}
