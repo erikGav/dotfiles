@@ -10,4 +10,11 @@ export ELECTRON_OZONE_PLATFORM_HINT=auto
 mkdir -p "$HOME/.local/state/sway"
 log="$HOME/.local/state/sway/sway.log"
 [ -f "$log" ] && mv -f "$log" "$log.old"
-exec sway --unsupported-gpu "$@" >"$log" 2>&1
+# Run sway as a child (no exec) so the session env it pushed into systemd/D-Bus
+# can be cleared afterwards; otherwise a surviving user manager would hand dead
+# WAYLAND_DISPLAY/SWAYSOCK to a later i3 login.
+sway --unsupported-gpu "$@" >"$log" 2>&1
+rc=$?
+systemctl --user unset-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP || true
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE= || true
+exit $rc

@@ -7,7 +7,7 @@
 # Failures (missing/failed units or tools) must never abort autostart.
 systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
 dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland || true
-systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr || true
+timeout "${SWAY_PORTAL_RESTART_TIMEOUT:-20}" systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr || true
 
 DEJA_DUP_MONITOR="${DEJA_DUP_MONITOR:-/usr/libexec/deja-dup/deja-dup-monitor}"
 

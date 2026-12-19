@@ -19,6 +19,8 @@ mkstubs() {
     printf '#!/bin/bash\necho "pkill $*" >> "$LOG"; rm -f "$T_RUN"\n' > "$T/bin/pkill"
     printf '#!/bin/bash\necho "pgrep $*" >> "$LOG"; [ -e "$T_RUN" ]\n' > "$T/bin/pgrep"
     printf '#!/bin/bash\n:\n' > "$T/bin/sleep"
+    # timeout: log, then run the real one by absolute path
+    printf '#!/bin/bash\necho "timeout $*" >> "$LOG"\nexec %s "$@"\n' "$(command -v timeout)" > "$T/bin/timeout"
     # setsid -f: log, then run the command detached (it is itself a logging stub)
     printf '#!/bin/bash\necho "setsid $*" >> "$LOG"\nshift\n"$@" >/dev/null 2>&1 &\n' > "$T/bin/setsid"
     printf '#!/bin/bash\necho "slack-work-hours.sh" >> "$LOG"\n' > "$T/home/dotfiles/scripts/i3/slack-work-hours.sh"
@@ -67,6 +69,13 @@ check "autostart: restart before brave" before "restart xdg-desktop-portal" "bra
 mkstubs; SWAY_NESTED=1 run autostart.sh; settle
 check "nested autostart: no systemctl" notlogged "systemctl"
 check "nested autostart: no dbus-update" notlogged "dbus-update-activation-environment"
+mkstubs; run autostart.sh; settle
+check "autostart: restart wrapped in timeout 20" logged "timeout 20 systemctl --user restart xdg-desktop-portal"
+mkstubs; printf '#!/bin/bash\necho "systemctl $*" >> "$LOG"; case "$*" in *restart*) /bin/sleep 5;; esac\n' > "$T/bin/systemctl"
+SWAY_PORTAL_RESTART_TIMEOUT=1 run autostart.sh; rc=$?; settle
+check "hanging restart: exit 0" test $rc -eq 0
+check "hanging restart: timeout 1 used" logged "timeout 1 systemctl --user restart"
+check "hanging restart: brave still launched" logged "brave-browser"
 mkstubs; printf '#!/bin/bash\necho "systemctl $*" >> "$LOG"; exit 1\n' > "$T/bin/systemctl"
 run autostart.sh; rc=$?; settle
 check "failing systemctl: exit 0" test $rc -eq 0
@@ -150,8 +159,18 @@ for p in "sway --unsupported-gpu" "XDG_CURRENT_DESKTOP=sway" "XDG_SESSION_TYPE=w
          "GTK_THEME=Material-Black-Mango" "QT_QPA_PLATFORM=wayland;xcb" "ELECTRON_OZONE_PLATFORM_HINT=auto"; do
     check "session: $p" logged "$p"
 done
+check "session: unset-environment after sway" before "sway --unsupported-gpu" "systemctl --user unset-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP"
+check "session: dbus reset after sway" before "sway --unsupported-gpu" "dbus-update-activation-environment --systemd WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE="
 run sway-session.sh
 check "session rotates log" test -f "$T/home/.local/state/sway/sway.log.old"
+
+printf '#!/bin/bash\necho "sway $*" >> "$LOG"\nexit 3\n' > "$T/bin/sway"; : > "$T/log"
+run sway-session.sh; rc=$?
+check "session exit code equals sway's (3)" test $rc -eq 3
+check "session: cleanup runs even when sway fails" logged "unset-environment"
+printf '#!/bin/bash\necho "systemctl $*" >> "$LOG"; exit 1\n' > "$T/bin/systemctl"
+run sway-session.sh; rc=$?
+check "session: failing systemctl keeps sway exit code" test $rc -eq 3
 
 check "sway.desktop validates" desktop-file-validate "$SRC/sway.desktop"
 check "sway.desktop name" grep -q '^Name=Sway (NVIDIA)$' "$SRC/sway.desktop"
