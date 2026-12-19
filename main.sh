@@ -275,16 +275,16 @@ function print_menu() {
     echo "1) Full install"
     echo "2) Zsh only"
     echo "3) Stow ."
-    echo "4) Sway setup"
-    echo "5) Exit"
+    echo "4) Exit"
+    echo "5) Sway setup"
     read -rp "Enter choice [1-5]: " choice
     echo
     case "$choice" in
     1) full_install ;;
     2) install_zsh_only ;;
     3) run_stow ;;
-    4) sway_setup ;;
-    5) echo "Goodbye!"; exit 0 ;;
+    4) echo "Goodbye!"; exit 0 ;;
+    5) sway_setup ;;
     *) echo "Invalid option. Please enter 1-5."; exit 1 ;;
     esac
 }

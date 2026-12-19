@@ -230,6 +230,15 @@ Measured in nested sway 1.11 with `swaymsg -t get_tree`.
 
 Notes:
 - Jellyfin desktop and PPSSPP are dropped (user decision); no rules for them.
-- Nested sway needed `WLR_RENDERER=vulkan` on NVIDIA (GLES2 fails with "EGLImage not supported / Failed to create FBO"). Decide for the real session in phase B.
+- Nested sway needed `WLR_RENDERER=vulkan` on NVIDIA (GLES2 fails with "EGLImage not supported / Failed to create FBO"). This is a nested-only issue; see Phase B results.
 - The flatpak NVIDIA GL extension had to be updated to 580-196-07 after the driver upgrade (fixed with `flatpak update`).
 - sway splits commands on commas, so `exec` arguments containing commas (gnome-keyring `--components=pkcs11,secrets,ssh`) must be quoted.
+
+## Phase B results (2026-12-19)
+
+- Real DRM login from GDM works with the default GLES2 renderer. No `WLR_RENDERER` is needed; the Vulkan requirement was nested-only.
+- A stale `xdg-desktop-portal` from an i3 session survives when the user manager outlives the session, so portals kept the dead i3 environment. Fixed in `autostart.sh` (import env, then restart the portals) and in the session wrapper, which clears the session env after sway exits.
+- Brave rendered black pages because of `enable-vulkan` in the user profile's `brave://flags`. It was removed by hand from Brave's "Local State". This is not managed by dotfiles; do not re-enable it.
+- The flatpak NVIDIA GL extension must match the host driver. Run `flatpak update` after every driver upgrade.
+- Per the user: the bar is at the bottom, and no window has a title bar (`default_border pixel 1`).
+- The Spotify `app_id` was measured on the real session and is used in `rules.conf`.

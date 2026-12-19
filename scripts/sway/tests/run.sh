@@ -59,8 +59,8 @@ done
 lineof() { grep -nF -- "$1" "$T/log" | head -1 | cut -d: -f1; }
 before() { local a b; a=$(lineof "$1"); b=$(lineof "$2"); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
 mkstubs; run autostart.sh; settle
-check "autostart: systemctl import-environment" logged "systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE"
-check "autostart: dbus-update-activation-environment" logged "dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland"
+check "autostart: systemctl import-environment" logged "systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE GTK_THEME"
+check "autostart: dbus-update-activation-environment" logged "dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland GTK_THEME"
 check "autostart: portal restart" logged "systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr"
 check "autostart: import before dbus-update" before "import-environment" "dbus-update-activation-environment"
 check "autostart: dbus-update before restart" before "dbus-update-activation-environment" "restart xdg-desktop-portal"
@@ -97,7 +97,9 @@ done
 
 starts() { grep -c 'setsid -f .*idle.sh' "$T/log"; }
 running() { [ -e "$T/running" ]; }
-state() { [ -f "$T/home/.lock_disabled_state" ]; }
+SD="$T/home/.local/state/sway"
+state() { [ -f "$SD/idle_disabled" ]; }
+i3state() { [ -e "$T/home/.lock_disabled_state" ]; }
 
 # running -> toggle once: disabled
 mkstubs; touch "$T/running"; run toggle-idle.sh; settle
@@ -107,12 +109,12 @@ check "toggle-idle 1: swayidle stopped" test ! -e "$T/running"
 check "toggle-idle 1: notified" logged "notify-send -t 1300 Screen Lock Disabled"
 # toggle twice from running: exactly one start, state absent, running
 run toggle-idle.sh; settle
-check "toggle-idle 2: state file removed" test ! -f "$T/home/.lock_disabled_state"
+check "toggle-idle 2: state file removed" test ! -f "$SD/idle_disabled"
 check "toggle-idle 2: idle.sh started once" test "$(starts)" -eq 1
 check "toggle-idle 2: swayidle running" running
 check "toggle-idle 2: notified" logged "notify-send -t 1300 Screen Lock Enabled"
 # already running with stale state file: must not start a second one
-mkstubs; touch "$T/running" "$T/home/.lock_disabled_state"; run toggle-idle.sh; settle
+mkstubs; mkdir -p "$SD"; touch "$T/running" "$SD/idle_disabled"; run toggle-idle.sh; settle
 check "stale state + running: toggle disables" test ! -e "$T/running"
 check "stale state + running: no start" test "$(starts)" -eq 0
 check "stale state + running: state consistent" state
@@ -122,24 +124,48 @@ mkstubs; run toggle-idle.sh; settle
 check "dead swayidle: starts one" test "$(starts)" -eq 1
 check "dead swayidle: running, no state" running
 # idle.sh clears a stale state file
+check "toggle-idle: never creates i3 state file" test ! -e "$T/home/.lock_disabled_state"
+mkstubs; mkdir -p "$SD"; touch "$SD/idle_disabled"; run idle.sh; settle
+check "idle.sh clears stale state file" test ! -f "$SD/idle_disabled"
 mkstubs; touch "$T/home/.lock_disabled_state"; run idle.sh; settle
-check "idle.sh clears stale state file" test ! -f "$T/home/.lock_disabled_state"
+check "idle.sh leaves i3 state file alone" i3state
+mkstubs; touch "$T/home/.lock_disabled_state" "$T/running"; run toggle-idle.sh; settle
+check "toggle-idle disable leaves i3 state file alone" i3state
+mkstubs; touch "$T/home/.lock_disabled_state"; run toggle-idle.sh; settle
+check "toggle-idle enable leaves i3 state file alone" i3state
 
 mkstubs; printf '#!/bin/bash\necho "slurp" >> "$LOG"; exit 1\n' > "$T/bin/slurp"
 run screenshot.sh area; rc=$?
 check "screenshot area cancelled exits 0" test $rc -eq 0
 check "screenshot area cancelled: no grim" notlogged "grim"
 check "screenshot area cancelled: no wl-copy" notlogged "wl-copy"
+check "screenshot area cancelled: no notify" notlogged "notify-send"
 
 mkstubs; printf '#!/bin/bash\necho "slurp" >> "$LOG"; echo "1,2 3x4"\n' > "$T/bin/slurp"
 run screenshot.sh area; rc=$?
 check "screenshot area ok" test $rc -eq 0
 check "screenshot area: grim -g" logged "grim -g 1,2 3x4 -"
 check "screenshot area: wl-copy" logged "wl-copy"
+check "screenshot area: notified copied" logged "Area copied"
+mkstubs; printf '#!/bin/bash\necho "slurp" >> "$LOG"; echo "1,2 3x4"\n' > "$T/bin/slurp"
+printf '#!/bin/bash\necho "grim $*" >> "$LOG"; exit 1\n' > "$T/bin/grim"
+run screenshot.sh area; rc=$?
+check "screenshot area grim fails: non-zero" test $rc -ne 0
+check "screenshot area grim fails: no copied claim" notlogged "copied"
+mkstubs; printf '#!/bin/bash\necho "slurp" >> "$LOG"; echo "1,2 3x4"\n' > "$T/bin/slurp"
+printf '#!/bin/bash\necho "wl-copy $*" >> "$LOG"; cat >/dev/null; exit 1\n' > "$T/bin/wl-copy"
+run screenshot.sh area; rc=$?
+check "screenshot area wl-copy fails: non-zero" test $rc -ne 0
+check "screenshot area wl-copy fails: no copied claim" notlogged "copied"
 
 mkstubs; run screenshot.sh full
 check "screenshot full path" grep -Eq "^grim $T/home/Pictures/Screenshots/[0-9-]+_[0-9-]+\.png\$" "$T/log"
 check "screenshot full dir created" test -d "$T/home/Pictures/Screenshots"
+check "screenshot full: notified Saved" logged "Saved to"
+mkstubs; printf '#!/bin/bash\necho "grim $*" >> "$LOG"; exit 1\n' > "$T/bin/grim"
+run screenshot.sh full; rc=$?
+check "screenshot full grim fails: non-zero" test $rc -ne 0
+check "screenshot full grim fails: no Saved claim" notlogged "Saved to"
 
 mkstubs; printf '#!/bin/bash\necho "pgrep $*" >> "$LOG"; exit 1\n' > "$T/bin/pgrep"
 XDG_CURRENT_DESKTOP=sway DESKTOP_SESSION=sway GDMSESSION=sway run toggle-nightlight.sh; settle
@@ -154,13 +180,22 @@ printf '#!/bin/bash\necho "sway $*" >> "$LOG"\nfor v in XDG_CURRENT_DESKTOP XDG_
 chmod +x "$T/bin/sway"
 run sway-session.sh; rc=$?
 check "session exit 0" test $rc -eq 0
+mkstubs
+printf '#!/bin/bash\nfor v in GTK_IM_MODULE QT_IM_MODULE CLUTTER_IM_MODULE XMODIFIERS; do echo "$v=[${!v-unset}]" >> "$LOG"; done\n' > "$T/bin/sway"; chmod +x "$T/bin/sway"
+GTK_IM_MODULE=ibus QT_IM_MODULE=ibus CLUTTER_IM_MODULE=ibus XMODIFIERS=@im=ibus run sway-session.sh
+for v in GTK_IM_MODULE QT_IM_MODULE CLUTTER_IM_MODULE XMODIFIERS; do
+    check "session: sway does not see $v" logged "$v=[unset]"
+done
+mkstubs
+printf '#!/bin/bash\necho "sway $*" >> "$LOG"\nfor v in XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE GTK_THEME QT_QPA_PLATFORM ELECTRON_OZONE_PLATFORM_HINT; do echo "$v=${!v}" >> "$LOG"; done\n' > "$T/bin/sway"; chmod +x "$T/bin/sway"
+run sway-session.sh
 check "session creates sway.log" test -f "$T/home/.local/state/sway/sway.log"
 for p in "sway --unsupported-gpu" "XDG_CURRENT_DESKTOP=sway" "XDG_SESSION_TYPE=wayland" "XDG_SESSION_DESKTOP=sway" \
          "GTK_THEME=Material-Black-Mango" "QT_QPA_PLATFORM=wayland;xcb" "ELECTRON_OZONE_PLATFORM_HINT=auto"; do
     check "session: $p" logged "$p"
 done
-check "session: unset-environment after sway" before "sway --unsupported-gpu" "systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP"
-check "session: dbus reset after sway" before "sway --unsupported-gpu" "dbus-update-activation-environment --systemd DISPLAY= WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE="
+check "session: unset-environment after sway" before "sway --unsupported-gpu" "systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP GTK_THEME"
+check "session: dbus reset after sway" before "sway --unsupported-gpu" "dbus-update-activation-environment --systemd DISPLAY= WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE= GTK_THEME="
 run sway-session.sh
 check "session rotates log" test -f "$T/home/.local/state/sway/sway.log.old"
 
@@ -228,6 +263,9 @@ check "c() uses xclip on X11" logged "xclip -selection clipboard"
 out=$(printf '9\n' | bash "$SRC/../../main.sh" 2>&1); rc=$?
 check "main.sh invalid exits non-zero" test $rc -ne 0
 check "main.sh invalid message" grep -q 'Invalid option' <<<"$out"
+check "main.sh menu: 4 is Exit" grep -qF 'echo "4) Exit"' "$SRC/../../main.sh"
+check "main.sh menu: 5 is Sway setup" grep -qF 'echo "5) Sway setup"' "$SRC/../../main.sh"
+check "main.sh menu: prompt 1-5" grep -qF 'choice [1-5]' "$SRC/../../main.sh"
 check "main.sh has Sway setup once" test "$(grep -c 'Sway setup' "$SRC/../../main.sh")" -eq 1
 
 SF=$(sed -n '/^function sway_setup()/,/^}/p' "$SRC/../../main.sh")
@@ -253,7 +291,12 @@ $ws10|app_id="^brave-pjibgclleladliembfgfagdaldikeohf-Default$"
 $ws10|class="Brave-browser" title="^Spotify(?!.* - Brave$)"
 RULES
 check "no generic brave-.*-Default rule" test "$(grep -c 'brave-\.\*-Default' "$SC/rules.conf")" -eq 0
-check "ghostty for_window has border pixel, no title" grep -qE '^for_window \[app_id="\^com\\\.mitchellh\\\.ghostty\$"\][[:space:]]+border pixel 1' "$SC/rules.conf"
+check "default_border pixel 1" grep -qx 'default_border pixel 1' "$SC/config"
+check "default_floating_border pixel 1" grep -qx 'default_floating_border pixel 1' "$SC/config"
+check "no ghostty border rule left" test "$(grep -c 'ghostty.*border' "$SC/rules.conf")" -eq 0
+check "fullscreen inhibits idle" grep -qx 'for_window \[all\] inhibit_idle fullscreen' "$SC/config"
+check "polkit agent not exec_always" test "$(grep -c '^exec_always.*polkit' "$SC/config")" -eq 0
+check "polkit agent started via exec" grep -q '^exec /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1' "$SC/config"
 check "waybar position is bottom" jq -e '.position == "bottom"' "$SC/../waybar/config.jsonc"
 check "spotify regex matches web-app title" grep -qP '^Spotify(?!.* - Brave$)' <<<"Spotify - Web Player: Listen to Music, Podcasts, and Audiobooks Online"
 check "spotify regex rejects main-window title" bash -c '! grep -qP "^Spotify(?!.* - Brave\$)" <<<"Spotify - Web Player: Listen to Music - Brave"'

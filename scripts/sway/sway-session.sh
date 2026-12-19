@@ -6,6 +6,8 @@ export XDG_SESSION_DESKTOP=sway
 export GTK_THEME=Material-Black-Mango
 export QT_QPA_PLATFORM="wayland;xcb"
 export ELECTRON_OZONE_PLATFORM_HINT=auto
+# ibus is not used in sway
+unset GTK_IM_MODULE QT_IM_MODULE CLUTTER_IM_MODULE XMODIFIERS
 
 mkdir -p "$HOME/.local/state/sway"
 log="$HOME/.local/state/sway/sway.log"
@@ -22,6 +24,6 @@ if [ "$rc" -gt 128 ] && kill -0 "$pid" 2>/dev/null; then
     wait "$pid"; rc=$?
 fi
 trap - TERM HUP INT
-dbus-update-activation-environment --systemd DISPLAY= WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE= || true
-systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP || true
+dbus-update-activation-environment --systemd DISPLAY= WAYLAND_DISPLAY= SWAYSOCK= XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE= GTK_THEME= || true
+systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP GTK_THEME || true
 exit "$rc"

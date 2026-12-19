@@ -3,7 +3,7 @@
 [ "${SWAY_NESTED:-}" = "1" ] && exit 0
 
 # Idle is being (re)started: clear any stale "disabled" mirror from a previous session
-rm -f "$HOME/.lock_disabled_state"
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/sway/idle_disabled"
 
 LOCK="swaylock -f -i $HOME/dotfiles/scripts/misc/locked.png"
 
